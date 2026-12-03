@@ -75,7 +75,7 @@ async def view_graphql(request, datasette):
                     "database": database,
                     "graphiql_css": [p.name for p in static.glob("*.css")],
                     "graphiql_js": js_filenames,
-                    "graphql_path": _graphql_path(datasette),
+                    "graphql_path": datasette.urls.path(_graphql_path(datasette)),
                 },
                 request=request,
             ),
