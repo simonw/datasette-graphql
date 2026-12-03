@@ -37,8 +37,14 @@ async def test_graphql_links_with_database_permission(ds):
     assert response.status_code == 200
     assert '<a href="/graphql" role="menuitem">GraphQL API</a>' in response.text
     assert 'href="/graphql/data?query=' in response.text
+    assert (
+        '<span class="dropdown-description">Open example query for this table in GraphiQL</span>'
+    ) in response.text
     response = await ds.client.get("/data", actor={"id": "root"})
     assert response.status_code == 200
     assert (
         '<a href="/graphql" role="menuitem" tabindex="-1">GraphQL API' in response.text
     )
+    assert (
+        '<span class="dropdown-description">Query this database in GraphiQL</span>'
+    ) in response.text

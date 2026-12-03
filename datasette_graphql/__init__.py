@@ -15,6 +15,8 @@ pm.add_hookspecs(hookspecs)
 
 DEFAULT_TIME_LIMIT_MS = 1000
 DEFAULT_NUM_QUERIES_LIMIT = 100
+TABLE_ACTION_DESCRIPTION = "Open example query for this table in GraphiQL"
+DATABASE_ACTION_DESCRIPTION = "Query this database in GraphiQL"
 
 
 async def post_body(request):
@@ -250,6 +252,7 @@ def table_actions(datasette, actor, database, table):
                     graphql_path, urllib.parse.quote(example_query)
                 ),
                 "label": "GraphQL API for {}".format(table),
+                "description": TABLE_ACTION_DESCRIPTION,
             }
         ]
 
@@ -267,6 +270,7 @@ def database_actions(datasette, actor, database):
                 {
                     "href": datasette.urls.path("{}/{}".format(graphql_path, database)),
                     "label": "GraphQL API for {}".format(database),
+                    "description": DATABASE_ACTION_DESCRIPTION,
                 }
             ]
         else:
@@ -274,6 +278,7 @@ def database_actions(datasette, actor, database):
                 {
                     "href": datasette.urls.path(graphql_path),
                     "label": "GraphQL API",
+                    "description": DATABASE_ACTION_DESCRIPTION,
                 }
             ]
 
