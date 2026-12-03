@@ -3,6 +3,7 @@ import json
 import pathlib
 import pytest
 import re
+import sqlite_utils
 import urllib
 import textwrap
 from .fixtures import ds, db_path, db_path2
@@ -756,6 +757,44 @@ async def test_table_action(db_path, table, graphql_table, label_column, columns
             )
         ),
     )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "key,expected_name",
+    (
+        ("mit", "MIT"),
+        ("apache2", "Apache 2"),
+    ),
+)
+async def test_row_lookup_by_renamed_primary_key(ds, key, expected_name):
+    # The "$key" primary key is "_key" in GraphQL
+    response = await ds.client.post(
+        "/graphql",
+        json={
+            "query": "query ($key: String) { licenses_row(_key: $key) { _key name } }",
+            "variables": {"key": key},
+        },
+    )
+    assert response.status_code == 200, response.json()
+    assert response.json() == {
+        "data": {"licenses_row": {"_key": key, "name": expected_name}}
+    }
+
+
+@pytest.mark.asyncio
+async def test_row_lookup_by_underscore_primary_key(tmp_path):
+    # Datasette ignores ?_id=2 as a special argument
+    db_path = str(tmp_path / "underscore.db")
+    sqlite_utils.Database(db_path)["things"].insert_all(
+        [{"_id": 1, "name": "one"}, {"_id": 2, "name": "two"}], pk="_id"
+    )
+    ds = Datasette([db_path])
+    response = await ds.client.post(
+        "/graphql", json={"query": "{ things_row(_id: 2) { _id name } }"}
+    )
+    assert response.status_code == 200, response.json()
+    assert response.json() == {"data": {"things_row": {"_id": 2, "name": "two"}}}
 
 
 @pytest.mark.asyncio

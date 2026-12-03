@@ -557,8 +557,12 @@ def make_table_resolver(
 
         if pk_args is not None:
             for pk in pk_args:
-                if kwargs.get(pk) is not None:
-                    pairs.append([pk, kwargs[pk]])
+                # Arguments use the GraphQL name, e.g. "_key" for "$key"
+                value = kwargs.get(meta.graphql_columns.get(pk, pk))
+                if value is not None:
+                    # __exact so Datasette does not ignore columns that
+                    # start with an underscore, e.g. ?_id=1
+                    pairs.append(["{}__exact".format(pk), value])
 
         qs = {
             "_nofacet": 1,
