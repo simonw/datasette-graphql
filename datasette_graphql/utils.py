@@ -10,6 +10,7 @@ import keyword
 import urllib
 import re
 import sqlite_utils
+from sqlite_utils.utils import column_affinity
 import textwrap
 import time
 
@@ -690,6 +691,22 @@ def path_from_row_pks(row, pks, use_rowid, quote=True):
     return ",".join(bits)
 
 
+_date_or_time_re = re.compile(r"DATE|TIME", re.IGNORECASE)
+
+
+def column_type(declared_type):
+    """
+    The Python type used for a column's GraphQL type and filters.
+
+    SQLite gives DATETIME, DATE, TIMESTAMP and TIME columns numeric affinity,
+    but dates are conventionally stored as text, which a Float can't represent
+    https://github.com/simonw/datasette-graphql/issues/94
+    """
+    if _date_or_time_re.search(declared_type or ""):
+        return str
+    return column_affinity(declared_type)
+
+
 def introspect_tables(conn, datasette, db_name, table_configs):
     db = sqlite_utils.Database(conn)
 
@@ -701,7 +718,9 @@ def introspect_tables(conn, datasette, db_name, table_configs):
 
     for table in table_names + view_names:
         datasette_table_config = table_configs.get(table, {})
-        columns = db[table].columns_dict
+        columns = {
+            column.name: column_type(column.type) for column in db[table].columns
+        }
         foreign_keys = []
         pks = []
         supports_fts = bool(datasette_table_config.get("fts_table"))
