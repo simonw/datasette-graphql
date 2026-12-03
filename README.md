@@ -26,6 +26,7 @@ Read more about this project: [GraphQL in Datasette with the new datasette-graph
   * [Search](#search)
   * [Columns containing JSON strings](#columns-containing-json-strings)
   * [Auto camelCase](#auto-camelcase)
+  * [Permissions](#permissions)
   * [CORS](#cors)
   * [Execution limits](#execution-limits)
 - [The graphql() template function](#the-graphql-template-function)
@@ -329,6 +330,10 @@ You can turn on automatic camelCase using the `"auto_camelcase"` plugin configur
     }
 }
 ```
+
+### Permissions
+
+The GraphQL API respects Datasette's [permissions](https://docs.datasette.io/en/latest/authentication.html). Each table is queried as the signed-in actor - whether they signed in with a cookie or an API token - so a table they cannot view returns an error instead of its rows. The `graphql()` template function also runs as the actor viewing the page.
 
 ### CORS
 

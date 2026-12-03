@@ -114,6 +114,8 @@ async def view_graphql(request, datasette):
         "num_queries_executed": 0,
         "num_queries_limit": config.get("num_queries_limit")
         or DEFAULT_NUM_QUERIES_LIMIT,
+        # Table queries run as this actor, so their permissions apply
+        "actor": request.actor,
     }
 
     result = await schema.execute_async(
@@ -178,7 +180,7 @@ def register_routes(datasette):
 
 
 @hookimpl
-def extra_template_vars(datasette):
+def extra_template_vars(datasette, request):
     async def graphql_template_tag(query, database=None, variables=None):
         schema = (
             await schema_for_database_via_cache(datasette, database=database)
@@ -186,6 +188,7 @@ def extra_template_vars(datasette):
         result = await schema.execute_async(
             query,
             variable_values=variables or {},
+            context_value={"actor": request.actor if request else None},
         )
         if result.errors:
             raise Exception(result.errors)
