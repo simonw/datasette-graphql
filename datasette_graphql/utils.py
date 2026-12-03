@@ -614,7 +614,15 @@ def make_table_resolver(
                     path_with_query_string,
                 )
 
-        data = (await datasette.client.get(path_with_query_string)).json()
+        response = await datasette.client.get(
+            path_with_query_string,
+            actor=context.get("actor") if context else None,
+        )
+        data = response.json()
+        if response.status_code != 200:
+            raise Exception(
+                "{}: {}".format(response.status_code, data.get("error") or data)
+            )
         # If any cells are $base64, decode them into bytes objects
         for row in data["rows"]:
             for key, value in row.items():
