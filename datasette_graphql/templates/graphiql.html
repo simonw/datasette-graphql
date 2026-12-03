@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html>
   <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>GraphiQL</title>
     <style>
       body {
@@ -11,6 +13,20 @@
       }
       #graphiql {
         height: 100vh;
+      }
+      /* On narrow screens show the results below the editors, not beside them */
+      @media (max-width: 640px) {
+        .graphiql-sessions > div:has(> .graphiql-response) {
+          flex-direction: column;
+        }
+        .graphiql-horizontal-drag-bar {
+          display: none;
+        }
+        .graphiql-editors,
+        .graphiql-response {
+          flex: 1 1 0% !important;
+          min-height: 0;
+        }
       }
     </style>
     {% for filename in graphiql_css %}
@@ -80,7 +96,7 @@
           }
         });
       }
-      ReactDOM.render(
+      ReactDOM.createRoot(document.getElementById('graphiql')).render(
         React.createElement(GraphiQL, {
           fetcher: graphQLFetcher,
           query: parameters.query,
@@ -89,8 +105,7 @@
           onEditQuery: onEditQuery,
           onEditVariables: onEditVariables,
           onEditOperationName: onEditOperationName
-        }),
-        document.getElementById('graphiql')
+        })
       );
     </script>
   </body>
