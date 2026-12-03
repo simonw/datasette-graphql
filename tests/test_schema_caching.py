@@ -1,5 +1,5 @@
 from datasette.app import Datasette
-from datasette_graphql.utils import schema_for_database, _schema_cache
+from datasette_graphql.utils import schema_for_database, schema_cache
 import sqlite_utils
 import pytest
 from unittest import mock
@@ -20,14 +20,12 @@ async def test_schema_caching(mock_schema_for_database, tmp_path_factory):
     db = sqlite_utils.Database(db_path)
     build_database(db)
 
-    # Previous tests will have populated the cache
-    _schema_cache.clear()
-
+    ds = Datasette([str(db_path)])
+    _schema_cache = schema_cache(ds)
     assert len(_schema_cache) == 0
 
     # The first hit should call schema_for_database
     assert not mock_schema_for_database.called
-    ds = Datasette([str(db_path)])
     response = await ds.client.get("/graphql/schema.graphql")
     assert response.status_code == 200
     assert "view_on_table_with_pkSort" in response.text
@@ -62,3 +60,10 @@ async def test_schema_caching(mock_schema_for_database, tmp_path_factory):
 
     assert len(_schema_cache) == 1
     assert set(_schema_cache.keys()) != current_keys
+
+    # A different Datasette instance does not reuse this one's schemas
+    ds2 = Datasette([str(db_path)])
+    assert len(schema_cache(ds2)) == 0
+    response = await ds2.client.get("/graphql/schema.graphql")
+    assert response.status_code == 200
+    assert len(schema_cache(ds2)) == 1

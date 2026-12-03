@@ -69,24 +69,31 @@ class DatabaseSchema:
         self.table_collection_classes = table_collection_classes
 
 
-# cache keys are (database, schema_version) tuples
-_schema_cache = {}
+def schema_cache(datasette):
+    """
+    The schema cache for a Datasette instance, keyed by (database name,
+    schema_version) tuples. It lives on the instance because each schema's
+    resolvers use the instance that built it.
+    """
+    cache = getattr(datasette, "_graphql_schema_cache", None)
+    if cache is None:
+        cache = datasette._graphql_schema_cache = {}
+    return cache
 
 
 async def schema_for_database_via_cache(datasette, database=None):
     db = datasette.get_database(database)
+    cache = schema_cache(datasette)
     schema_version = (await db.execute("PRAGMA schema_version")).first()[0]
-    cache_key = (database, schema_version)
-    if cache_key not in _schema_cache:
+    cache_key = (db.name, schema_version)
+    if cache_key not in cache:
         schema = await schema_for_database(datasette, database)
-        _schema_cache[cache_key] = schema
+        cache[cache_key] = schema
         # Delete other cached versions of this database
-        to_delete = [
-            key for key in _schema_cache if key[0] == database and key != cache_key
-        ]
+        to_delete = [key for key in cache if key[0] == db.name and key != cache_key]
         for key in to_delete:
-            del _schema_cache[key]
-    return _schema_cache[cache_key]
+            del cache[key]
+    return cache[cache_key]
 
 
 async def schema_for_database(datasette, database=None):

@@ -1,5 +1,4 @@
 from datasette.app import Datasette
-from datasette_graphql.utils import _schema_cache
 import json
 import pathlib
 import pytest
@@ -203,7 +202,6 @@ async def test_graphql_error(ds):
     ],
 )
 async def test_graphql_auto_camelcase(db_path2, on, expected):
-    _schema_cache.clear()
     ds = Datasette(
         [str(db_path2)],
         metadata={"plugins": {"datasette-graphql": {"auto_camelcase": on}}},
@@ -299,7 +297,6 @@ async def test_graphql_multiple_databases(db_path, db_path2):
 
 @pytest.mark.asyncio
 async def test_graphql_json_columns(db_path):
-    _schema_cache.clear()
     ds = Datasette(
         [str(db_path)],
         metadata={
@@ -479,7 +476,6 @@ async def test_graphql_http_get(ds, query, extra_query_string, expected_data):
 
 @pytest.mark.asyncio
 async def test_configured_fts_search_for_view(db_path):
-    _schema_cache.clear()
     ds = Datasette(
         [str(db_path)],
         metadata={
@@ -509,7 +505,6 @@ async def test_configured_fts_search_for_view(db_path):
             "view_on_repos": {"nodes": [{"id": 2, "full_name": "cleopaws/dogspotter"}]}
         }
     }
-    _schema_cache.clear()
 
 
 @pytest.mark.asyncio
