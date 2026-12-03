@@ -135,22 +135,36 @@ async def view_graphql(request, datasette):
     )
 
 
-async def check_permissions(request, datasette, database):
-    # Check database permission - this already incorporates instance-level permissions
-    if not await datasette.allowed(
-        actor=request.actor,
+async def can_view_database(datasette, actor, database):
+    # This already incorporates instance-level permissions
+    return await datasette.allowed(
+        actor=actor,
         action="view-database",
         resource=DatabaseResource(database),
-    ):
+    )
+
+
+async def check_permissions(request, datasette, database):
+    if not await can_view_database(datasette, request.actor, database):
         raise Forbidden("view-database")
 
 
 @hookimpl
 def menu_links(datasette, actor):
-    graphql_path = _graphql_path(datasette)
-    return [
-        {"href": datasette.urls.path(graphql_path), "label": "GraphQL API"},
-    ]
+    async def inner():
+        # The menu links to the GraphQL API for the default database
+        try:
+            database = datasette.get_database().name
+        except KeyError:
+            return []
+        if not await can_view_database(datasette, actor, database):
+            return []
+        graphql_path = _graphql_path(datasette)
+        return [
+            {"href": datasette.urls.path(graphql_path), "label": "GraphQL API"},
+        ]
+
+    return inner
 
 
 def _graphql_path(datasette):
@@ -219,6 +233,8 @@ def startup(datasette):
 @hookimpl
 def table_actions(datasette, actor, database, table):
     async def inner():
+        if not await can_view_database(datasette, actor, database):
+            return []
         graphql_path = datasette.urls.path(
             "{}/{}".format(_graphql_path(datasette), database)
         )
@@ -242,18 +258,23 @@ def table_actions(datasette, actor, database, table):
 
 @hookimpl
 def database_actions(datasette, actor, database):
-    graphql_path = _graphql_path(datasette)
-    if len(datasette.databases) > 1:
-        return [
-            {
-                "href": datasette.urls.path("{}/{}".format(graphql_path, database)),
-                "label": "GraphQL API for {}".format(database),
-            }
-        ]
-    else:
-        return [
-            {
-                "href": datasette.urls.path(graphql_path),
-                "label": "GraphQL API",
-            }
-        ]
+    async def inner():
+        if not await can_view_database(datasette, actor, database):
+            return []
+        graphql_path = _graphql_path(datasette)
+        if len(datasette.databases) > 1:
+            return [
+                {
+                    "href": datasette.urls.path("{}/{}".format(graphql_path, database)),
+                    "label": "GraphQL API for {}".format(database),
+                }
+            ]
+        else:
+            return [
+                {
+                    "href": datasette.urls.path(graphql_path),
+                    "label": "GraphQL API",
+                }
+            ]
+
+    return inner
