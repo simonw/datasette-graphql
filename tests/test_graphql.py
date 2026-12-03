@@ -702,17 +702,32 @@ async def test_no_error_on_empty_schema():
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "table,graphql_table,columns",
+    "table,graphql_table,label_column,columns",
     (
         (
             "repos",
             "repos",
+            None,
             "id full_name name tags owner { id name } license { _key name }",
+        ),
+        # A label template adds all of its columns
+        (
+            "repos",
+            "repos",
+            "{name}: {points}",
+            "id full_name name tags owner { id name points } license { _key name }",
         ),
     ),
 )
-async def test_table_action(db_path, table, graphql_table, columns):
-    ds = Datasette([str(db_path)])
+async def test_table_action(db_path, table, graphql_table, label_column, columns):
+    config = {}
+    if label_column:
+        config = {
+            "databases": {
+                "test": {"tables": {"users": {"label_column": label_column}}}
+            }
+        }
+    ds = Datasette([str(db_path)], config=config)
     response = await ds.client.get("/test/{}".format(table))
     html = response.text
     prefix = '<a href="/graphql/test?query='
