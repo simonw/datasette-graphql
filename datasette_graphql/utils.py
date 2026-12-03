@@ -113,6 +113,16 @@ async def schema_for_database(datasette, database=None):
     table_metadata = await db.execute_fn(
         lambda conn: introspect_tables(conn, datasette, db.name, table_configs)
     )
+    # Hidden tables are left out of the schema, so drop foreign keys to and
+    # from them - a foreign key to a hidden table becomes a plain column
+    # https://github.com/simonw/datasette-graphql/issues/78
+    for table, meta in table_metadata.items():
+        table_metadata[table] = meta._replace(
+            foreign_keys=[
+                fk for fk in meta.foreign_keys if fk.other_table not in hidden_tables
+            ],
+            fks_back=[fk for fk in meta.fks_back if fk.table not in hidden_tables],
+        )
 
     # Construct the tableFilter classes
     table_filters = {
