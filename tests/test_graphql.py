@@ -693,6 +693,22 @@ async def test_permissions(db_path, db_path2, metadata, expected):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "path,expected_endpoint",
+    (
+        ("/graphql", "/prefix/graphql"),
+        ("/graphql/_memory", "/prefix/graphql/_memory"),
+    ),
+)
+async def test_graphiql_endpoint_respects_base_url(path, expected_endpoint):
+    # GraphiQL must POST to the base_url-prefixed endpoint, e.g. in Datasette Lite
+    ds = Datasette([], memory=True, settings={"base_url": "/prefix/"})
+    response = await ds.client.get(path, headers={"Accept": "text/html"})
+    assert response.status_code == 200
+    assert "return fetch('{}', {{".format(expected_endpoint) in response.text
+
+
+@pytest.mark.asyncio
 async def test_no_error_on_empty_schema():
     # https://github.com/simonw/datasette-graphql/issues/64
     ds = Datasette([], memory=True)
