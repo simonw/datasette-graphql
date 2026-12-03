@@ -31,7 +31,7 @@ async def test_menu():
     ds = Datasette([], memory=True)
     response = await ds.client.get("/")
     assert 200 == response.status_code
-    assert '<li><a href="/graphql">GraphQL API</a></li>' in response.text
+    assert '<a href="/graphql" role="menuitem">GraphQL API</a>' in response.text
 
 
 @pytest.mark.asyncio
@@ -707,7 +707,7 @@ async def test_no_error_on_empty_schema():
         (
             "repos",
             "repos",
-            "id full_name name tags owner { id name } license { _key _key }",
+            "id full_name name tags owner { id name } license { _key name }",
         ),
     ),
 )
@@ -715,9 +715,9 @@ async def test_table_action(db_path, table, graphql_table, columns):
     ds = Datasette([str(db_path)])
     response = await ds.client.get("/test/{}".format(table))
     html = response.text
-    prefix = '<li><a href="/graphql/test?query='
+    prefix = '<a href="/graphql/test?query='
     assert prefix in html
-    example_query = html.split(prefix)[1].split('">')[0]
+    example_query = html.split(prefix)[1].split('"')[0]
     assert equal_no_whitespace(
         urllib.parse.unquote(example_query),
         textwrap.dedent(
@@ -835,7 +835,7 @@ async def test_alternative_graphql():
         assert "GraphQL API" not in response.text
     else:
         assert (
-            '<li><a href="{}">GraphQL API</a></li>'.format(graphql_path)
+            '<a href="{}" role="menuitem">GraphQL API</a>'.format(graphql_path)
             in response.text
         )
     # Now check for direct access
