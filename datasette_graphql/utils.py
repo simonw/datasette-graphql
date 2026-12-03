@@ -464,21 +464,22 @@ async def make_table_node_class(
         example_query_columns = ["      {}".format(c) for c in plain_columns]
         # Now add the foreign key columns
         for graphql_name, other_table, other_column in fk_columns:
-            label_column = await db.label_column_for_table(other_table)
-            # Need to find outthe GraphQL names of other_column (the pk) and
-            # label_column on other_table
+            # Show other_column (the pk) and the columns of other_table's
+            # label - one column, or several for a label template
+            label = await db.table_label(other_table)
+            columns = [other_column]
+            for label_column in label.columns if label else []:
+                if label_column not in columns:
+                    columns.append(label_column)
             other_table_obj = table_classes[other_table]
             example_query_columns.append(
-                "      %s {\n        %s\n%s      }"
+                "      %s {\n%s      }"
                 % (
                     graphql_name,
-                    other_table_obj.graphql_name_for_column(other_column),
-                    (
-                        "        %s\n"
-                        % other_table_obj.graphql_name_for_column(label_column)
-                    )
-                    if label_column
-                    else "",
+                    "".join(
+                        "        %s\n" % other_table_obj.graphql_name_for_column(c)
+                        for c in columns
+                    ),
                 )
             )
         return (
