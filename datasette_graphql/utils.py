@@ -100,6 +100,8 @@ async def schema_for_database_via_cache(datasette, database=None):
 async def schema_for_database(datasette, database=None):
     db = datasette.get_database(database)
     hidden_tables = await db.hidden_table_names()
+    config = datasette.plugin_config("datasette-graphql") or {}
+    selected = (config.get("databases", {}).get(db.name) or {}).get("tables")
 
     # First get all table configs (async)
     table_names = await db.table_names()
@@ -114,15 +116,20 @@ async def schema_for_database(datasette, database=None):
     table_metadata = await db.execute_fn(
         lambda conn: introspect_tables(conn, datasette, db.name, table_configs)
     )
-    # Hidden tables are left out of the schema, so drop foreign keys to and
-    # from them - a foreign key to a hidden table becomes a plain column
+    table_metadata = {
+        table: meta
+        for table, meta in table_metadata.items()
+        if table not in hidden_tables and (selected is None or table in selected)
+    }
+    # Drop foreign keys to and from tables left out of the schema.
+    # A foreign key to one of those tables becomes a plain column.
     # https://github.com/simonw/datasette-graphql/issues/78
     for table, meta in table_metadata.items():
         table_metadata[table] = meta._replace(
             foreign_keys=[
-                fk for fk in meta.foreign_keys if fk.other_table not in hidden_tables
+                fk for fk in meta.foreign_keys if fk.other_table in table_metadata
             ],
-            fks_back=[fk for fk in meta.fks_back if fk.table not in hidden_tables],
+            fks_back=[fk for fk in meta.fks_back if fk.table in table_metadata],
         )
 
     # Construct the tableFilter classes
@@ -170,8 +177,6 @@ async def schema_for_database(datasette, database=None):
 
     for table, meta in table_metadata.items():
         table_name = meta.graphql_name
-        if table in hidden_tables:
-            continue
 
         # (columns, foreign_keys, fks_back, pks, supports_fts) = table_meta
         table_node_class = await make_table_node_class(
@@ -270,9 +275,7 @@ async def schema_for_database(datasette, database=None):
     database_schema = DatabaseSchema(
         schema=graphene.Schema(
             query=Query,
-            auto_camelcase=(datasette.plugin_config("datasette-graphql") or {}).get(
-                "auto_camelcase", False
-            ),
+            auto_camelcase=config.get("auto_camelcase", False),
         ),
         table_classes=table_classes,
         table_collection_classes=table_collection_classes,

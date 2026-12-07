@@ -1,3 +1,4 @@
+from click import ClickException
 from datasette.app import Datasette
 import json
 import pathlib
@@ -111,6 +112,57 @@ async def test_query_fields(ds):
         "table_with_dangerous_columns",
         "table_with_dangerous_columns_row",
     }
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "tables,expected",
+    [
+        (
+            ["repos", "view_on_repos", "users"],
+            {"repos", "repos_row", "view_on_repos", "view_on_repos_row"},
+        ),
+        ([], {"empty"}),
+    ],
+)
+async def test_configured_tables(db_path, db_path2, tables, expected):
+    plugin = {"databases": {"test": {"tables": tables}}}
+    ds = Datasette(
+        [str(db_path), str(db_path2)],
+        config={
+            "plugins": {"datasette-graphql": plugin},
+            "databases": {"test": {"tables": {"users": {"hidden": True}}}},
+        },
+    )
+    query = '{ __type(name: "Query") { fields { name } } }'
+    for database, fields in [
+        ("test", expected),
+        ("test2", {"test_table", "test_table_row"}),
+    ]:
+        response = await ds.client.post("/graphql/" + database, json={"query": query})
+        assert response.status_code == 200, response.text
+        actual = response.json()["data"]["__type"]["fields"]
+        assert {field["name"] for field in actual} == fields
+
+    if tables:
+        # The excluded licenses table is a scalar FK, and the view still works.
+        query = "{ repos_row(id: 1) { license } view_on_repos { totalCount } }"
+        response = await ds.client.post("/graphql/test", json={"query": query})
+        assert response.json() == {
+            "data": {
+                "repos_row": {"license": "apache2"},
+                "view_on_repos": {"totalCount": 3},
+            }
+        }
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tables", ["repos", [123]])
+async def test_invalid_tables_config(db_path, tables):
+    plugin = {"databases": {"test": {"tables": tables}}}
+    ds = Datasette([str(db_path)], config={"plugins": {"datasette-graphql": plugin}})
+    with pytest.raises(ClickException, match="'tables' for 'test' must be a list"):
+        await ds.invoke_startup()
 
 
 @pytest.mark.asyncio
