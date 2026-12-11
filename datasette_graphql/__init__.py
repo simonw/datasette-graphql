@@ -84,9 +84,10 @@ async def view_graphql(request, datasette):
             headers=CORS_HEADERS if datasette.cors else {},
         )
 
-    schema = (await schema_for_database_via_cache(datasette, database=database)).schema
-
     if request.args.get("schema"):
+        schema = (
+            await schema_for_database_via_cache(datasette, database=database)
+        ).schema
         return Response.text(print_schema(schema.graphql_schema))
 
     incoming = {}
@@ -109,22 +110,13 @@ async def view_graphql(request, datasette):
             headers=CORS_HEADERS if datasette.cors else {},
         )
 
-    config = datasette.plugin_config("datasette-graphql") or {}
-    context = {
-        "time_started": time.monotonic(),
-        "time_limit_ms": config.get("time_limit_ms") or DEFAULT_TIME_LIMIT_MS,
-        "num_queries_executed": 0,
-        "num_queries_limit": config.get("num_queries_limit")
-        or DEFAULT_NUM_QUERIES_LIMIT,
-        # Table queries run as this actor, so their permissions apply
-        "actor": request.actor,
-    }
-
-    result = await schema.execute_async(
+    result = await execute_graphql(
+        datasette,
+        database,
         query,
+        variables=variables,
         operation_name=operation_name,
-        variable_values=variables or {},
-        context_value=context,
+        actor=request.actor,
     )
     response = {"data": result.data}
     if result.errors:
@@ -134,6 +126,33 @@ async def view_graphql(request, datasette):
         response,
         status=200 if not result.errors else 500,
         headers=CORS_HEADERS if datasette.cors else {},
+    )
+
+
+async def execute_graphql(
+    datasette, database, query, variables=None, operation_name=None, actor=None
+):
+    """
+    Execute a GraphQL query against a database as the actor, with the
+    configured execution limits. Used by the API and by the agent tools.
+    Returns a graphql-core ExecutionResult.
+    """
+    schema = (await schema_for_database_via_cache(datasette, database=database)).schema
+    config = datasette.plugin_config("datasette-graphql") or {}
+    context = {
+        "time_started": time.monotonic(),
+        "time_limit_ms": config.get("time_limit_ms") or DEFAULT_TIME_LIMIT_MS,
+        "num_queries_executed": 0,
+        "num_queries_limit": config.get("num_queries_limit")
+        or DEFAULT_NUM_QUERIES_LIMIT,
+        # Table queries run as this actor, so their permissions apply
+        "actor": actor,
+    }
+    return await schema.execute_async(
+        query,
+        operation_name=operation_name,
+        variable_values=variables or {},
+        context_value=context,
     )
 
 
@@ -283,3 +302,12 @@ def database_actions(datasette, actor, database):
             ]
 
     return inner
+
+
+# The agent tools are only available if datasette-agent is installed
+try:
+    import datasette_agent  # noqa: F401
+except ImportError:
+    pass
+else:
+    from .agent_tools import register_agent_tools  # noqa: F401
