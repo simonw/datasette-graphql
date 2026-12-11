@@ -486,3 +486,5 @@ async def test_graphiql_template_supports_run_parameter(ds):
     assert "parameters.run === '1'" in html
     assert "delete parameters.run" in html
     assert "useExecutionContext" in html
+    # and only for queries, never a mutation or subscription
+    assert "operation.operation === 'query'" in html
