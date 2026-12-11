@@ -6,7 +6,6 @@ user in GraphiQL in the panel next to the chat.
 This module is only imported if datasette-agent is installed.
 """
 
-from datasette import hookimpl
 from datasette_agent.tools import AgentTool
 from graphene.utils.str_converters import to_camel_case
 from graphql import (
@@ -704,8 +703,8 @@ async def graphql_show_in_panel(
     return _json(output)
 
 
-@hookimpl
-def register_agent_tools(datasette):
+def get_agent_tools(datasette):
+    "The tools for the register_agent_tools() plugin hook"
     database_property = {
         "type": "string",
         "description": "Name of the database",

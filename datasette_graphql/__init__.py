@@ -304,10 +304,9 @@ def database_actions(datasette, actor, database):
     return inner
 
 
-# The agent tools are only available if datasette-agent is installed
-try:
-    import datasette_agent  # noqa: F401
-except ImportError:
-    pass
-else:
-    from .agent_tools import register_agent_tools  # noqa: F401
+@hookimpl
+def register_agent_tools(datasette):
+    # A datasette-agent hook, so this is only called when that is installed
+    from .agent_tools import get_agent_tools
+
+    return get_agent_tools(datasette)
