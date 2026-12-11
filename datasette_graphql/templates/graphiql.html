@@ -14,6 +14,16 @@
       #graphiql {
         height: 100vh;
       }
+      /* Shown until GraphiQL has loaded and replaces it */
+      .graphiql-loading {
+        align-items: center;
+        color: #6b7280;
+        display: flex;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        font-size: 15px;
+        height: 100%;
+        justify-content: center;
+      }
       /* On narrow screens show the results below the editors, not beside them */
       @media (max-width: 640px) {
         .graphiql-sessions > div:has(> .graphiql-response) {
@@ -52,7 +62,7 @@
     {% endfor %}
   </head>
   <body>
-    <div id="graphiql">Loading...</div>
+    <div id="graphiql"><div class="graphiql-loading">Loading GraphiQL…</div></div>
     <script>
       var search = window.location.search;
       var parameters = {};
