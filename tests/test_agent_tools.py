@@ -57,11 +57,12 @@ def test_plugin_works_without_datasette_agent(db_path):
         "sys.modules['datasette_agent'] = None\n"
         "from datasette.app import Datasette\n"
         "import datasette_graphql\n"
-        "assert not hasattr(datasette_graphql, 'register_agent_tools')\n"
         "ds = Datasette([sys.argv[1]])\n"
         "response = asyncio.run(ds.client.post(\n"
         "    '/graphql', json={'query': '{ users { totalCount } }'}\n"
         "))\n"
+        "# The hook is never called, so the tools module is never imported\n"
+        "assert 'datasette_graphql.agent_tools' not in sys.modules\n"
         "print(response.json())\n"
     )
     output = subprocess.run(
