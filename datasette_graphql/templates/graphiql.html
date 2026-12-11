@@ -18,14 +18,29 @@
       @media (max-width: 640px) {
         .graphiql-sessions > div:has(> .graphiql-response) {
           flex-direction: column;
+          /* Scroll when the editors and results don't fit a short screen */
+          overflow-y: auto;
         }
         .graphiql-horizontal-drag-bar {
           display: none;
         }
-        .graphiql-editors,
+        /* Each takes half the screen, growing to fit its content. The
+           query editor can't shrink below its toolbar, so without this
+           the variables and headers editor is squeezed out of view. */
+        .graphiql-editors {
+          flex: 0 0 auto !important;
+          min-height: 50%;
+        }
         .graphiql-response {
-          flex: 1 1 0% !important;
-          min-height: 0;
+          flex: 1 0 auto !important;
+          min-height: 50%;
+        }
+        .graphiql-query-editor {
+          flex: 1 0 auto !important;
+        }
+        .graphiql-editor-tool {
+          flex: 0 0 auto !important;
+          height: 140px;
         }
       }
     </style>
