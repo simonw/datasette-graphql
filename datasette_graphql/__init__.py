@@ -240,7 +240,7 @@ def startup(datasette):
     # Validate configuration
     config = datasette.plugin_config("datasette-graphql") or {}
     if "databases" in config:
-        for database_name in config["databases"].keys():
+        for database_name, database_config in config["databases"].items():
             try:
                 datasette.get_database(database_name)
             except KeyError:
@@ -249,6 +249,16 @@ def startup(datasette):
                         database_name
                     )
                 )
+            if database_config and "tables" in database_config:
+                tables = database_config["tables"]
+                if not isinstance(tables, list) or not all(
+                    isinstance(name, str) for name in tables
+                ):
+                    raise ClickException(
+                        "datasette-graphql config error: 'tables' for '{}' must be a list of names".format(
+                            database_name
+                        )
+                    )
 
 
 @hookimpl

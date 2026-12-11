@@ -58,6 +58,28 @@ By default this plugin adds the GraphQL API at `/graphql`. You can configure a d
 ```
 This will set the GraphQL API to live at `/-/graphql` instead.
 
+To build a GraphQL API from selected tables or SQL views, list their SQLite names
+under the database name in your plugin configuration. For example, if
+`catalog.db` contains a `books` table and an `in_print` view:
+
+```json
+{
+  "plugins": {
+    "datasette-graphql": {
+      "databases": {
+        "catalog": {"tables": ["books", "in_print"]}
+      }
+    }
+  }
+}
+```
+
+Omit `tables` to include all non-hidden tables and views, or use an empty list
+to include none. Hidden tables stay hidden even if listed. A foreign key to an
+excluded table returns its column value instead of a nested object. This setting
+only shapes the GraphQL schema; use Datasette permissions to control access to
+the underlying data.
+
 ## Usage
 
 This plugin sets up `/graphql` as a GraphQL endpoint for the first attached database.
