@@ -119,6 +119,31 @@
       if (autoRun) {
         updateURL();
       }
+      // Only queries run without the user asking: a link must never be
+      // able to run a mutation or start a subscription by being opened.
+      function isReadOnly(query, operationName) {
+        var operations;
+        try {
+          operations = GraphiQL.GraphQL.parse(query).definitions.filter(
+            function (definition) {
+              return definition.kind === 'OperationDefinition';
+            }
+          );
+        } catch (e) {
+          return false;
+        }
+        if (operationName) {
+          operations = operations.filter(function (operation) {
+            return operation.name && operation.name.value === operationName;
+          });
+        }
+        return operations.length > 0 && operations.every(function (operation) {
+          return operation.operation === 'query';
+        });
+      }
+      if (autoRun && !isReadOnly(parameters.query || '', parameters.operationName)) {
+        autoRun = false;
+      }
       // Rendered inside GraphiQL so it can use its execution context.
       // run() does nothing until the query and response editors exist,
       // so wait for both before running, once.
