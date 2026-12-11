@@ -541,9 +541,64 @@ def _result_html(data, errors):
     return "".join(parts)
 
 
-def _graphiql_link(url, text, panel=False):
-    return '<p class="agent-sql-edit-link"><a href="{}"{}>{}</a></p>'.format(
-        html.escape(url), " data-agent-panel-link" if panel else "", text
+# Copies with the clipboard API, falling back to a hidden textarea on
+# pages that are not a secure context (plain http on another host)
+_COPY_CURL_JS = """
+const b = this;
+const q = s => "'" + s.replace(/'/g, "'\\\\''") + "'";
+const cmd = 'curl ' + q(location.origin + b.dataset.path)
+  + " -H 'Content-Type: application/json' --data-raw " + q(b.dataset.body);
+const done = () => {
+  b.textContent = 'Copied';
+  clearTimeout(b._reset);
+  b._reset = setTimeout(() => { b.textContent = 'Copy as cURL'; }, 1500);
+};
+const fallback = () => {
+  const t = document.createElement('textarea');
+  t.value = cmd;
+  t.style.position = 'fixed';
+  t.style.opacity = '0';
+  document.body.appendChild(t);
+  t.select();
+  const ok = document.execCommand('copy');
+  t.remove();
+  if (ok) done();
+};
+if (navigator.clipboard && window.isSecureContext) {
+  navigator.clipboard.writeText(cmd).then(done, fallback);
+} else {
+  fallback();
+}
+""".strip()
+
+_COPY_CURL_STYLE = (
+    "display:inline-flex;align-items:center;margin-left:4px;padding:2px 6px;"
+    "border:1px solid #d0d7de;border-radius:3px;background:#fff;color:#57606a;"
+    "font:inherit;font-weight:500;cursor:pointer"
+)
+
+
+def _copy_curl_button(datasette, database, query, variables=None, operation_name=None):
+    "Button that copies a curl command running this query against the API"
+    body = {"query": query}
+    if variables:
+        body["variables"] = variables
+    if operation_name:
+        body["operationName"] = operation_name
+    return (
+        '<button type="button" class="graphql-copy-curl" style="{}" '
+        'data-path="{}" data-body="{}" onclick="{}">Copy as cURL</button>'
+    ).format(
+        _COPY_CURL_STYLE,
+        html.escape(_graphql_database_path(datasette, database)),
+        html.escape(json.dumps(body)),
+        html.escape(_COPY_CURL_JS),
+    )
+
+
+def _graphiql_link(url, text, panel=False, extra=""):
+    return '<p class="agent-sql-edit-link"><a href="{}"{}>{}</a>{}</p>'.format(
+        html.escape(url), " data-agent-panel-link" if panel else "", text, extra
     )
 
 
@@ -586,6 +641,7 @@ async def graphql_query(
     output["_html"] = _result_html(result.data, errors) + _graphiql_link(
         graphiql_url(datasette, database, query, variables, operation_name),
         "Open in GraphiQL",
+        extra=_copy_curl_button(datasette, database, query, variables, operation_name),
     )
     return _json(output)
 
@@ -630,7 +686,14 @@ async def graphql_show_in_panel(
             "and is running it"
         ),
         "_panel_url": url,
-        "_html": _graphiql_link(url, "Opened in GraphiQL", panel=True),
+        "_html": _graphiql_link(
+            url,
+            "Opened in GraphiQL",
+            panel=True,
+            extra=_copy_curl_button(
+                datasette, database, pretty, variables, operation_name
+            ),
+        ),
     }
     if len(url) > MAX_PANEL_URL_LENGTH:
         output["note"] = (
