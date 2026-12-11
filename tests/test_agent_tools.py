@@ -1,10 +1,12 @@
 from datasette.app import Datasette
 from types import SimpleNamespace
 from urllib.parse import parse_qsl, urlsplit
+import html
 import json
 import os
 import pytest
 import pytest_asyncio
+import re
 import sqlite_utils
 import subprocess
 import sys
@@ -319,6 +321,47 @@ async def test_query_large_result_truncated(tmp_path):
 # graphql_show_in_panel
 
 
+def copy_curl_button(tool_html):
+    "The path and JSON body the Copy as cURL button would send"
+    button = re.search(r"<button[^>]*>Copy as cURL</button>", tool_html).group(0)
+    attrs = {
+        name: html.unescape(value)
+        for name, value in re.findall(r'(data-\w+)="([^"]*)"', button)
+    }
+    return attrs["data-path"], json.loads(attrs["data-body"])
+
+
+@pytest.mark.asyncio
+async def test_query_has_copy_as_curl_button(ds):
+    query = "query one($id: Int!) { users_row(id: $id) { name } }"
+    result = json.loads(
+        await agent_tools.graphql_query(
+            ds, None, "test", query, variables={"id": 2}, operation_name="one"
+        )
+    )
+    # The button sits next to the Open in GraphiQL link
+    assert re.search(r"Open in GraphiQL</a><button", result["_html"])
+    path, body = copy_curl_button(result["_html"])
+    assert path == "/graphql/test"
+    assert body == {"query": query, "variables": {"id": 2}, "operationName": "one"}
+    # What curl would send gets the same answer from the API
+    response = await ds.client.post(path, json=body)
+    assert response.json() == {"data": result["data"]}
+
+
+@pytest.mark.asyncio
+async def test_show_in_panel_has_copy_as_curl_button(ds):
+    result = json.loads(
+        await agent_tools.graphql_show_in_panel(
+            ds, None, context=PANEL, database="test", query="{users{totalCount}}"
+        )
+    )
+    path, body = copy_curl_button(result["_html"])
+    assert path == "/graphql/test"
+    # The pretty-printed query, as shown in the panel
+    assert body == {"query": result["query"]}
+
+
 @pytest.mark.asyncio
 async def test_show_in_panel(ds):
     result = json.loads(
@@ -426,6 +469,7 @@ async def test_base_url_and_custom_path(db_path):
         await agent_tools.graphql_query(ds, None, "test", "{ users { totalCount } }")
     )
     assert 'href="/prefix/-/graphql/test?' in result["_html"]
+    assert copy_curl_button(result["_html"])[0] == "/prefix/-/graphql/test"
     result = json.loads(await agent_tools.graphql_schema(ds, None, database="test"))
     assert result["graphql_path"] == "/prefix/-/graphql/test"
 

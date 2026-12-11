@@ -429,6 +429,8 @@ If [Datasette Agent](https://github.com/datasette/datasette-agent) is installed,
 
 The tools only work with databases the user has permission to view.
 
+Next to each link to GraphiQL in the chat is a "Copy as cURL" button, which copies a `curl` command that runs the same query against the API. The command does not include any credentials.
+
 GraphiQL runs a query as soon as the page loads if its URL has a `run=1` parameter, for example `/graphql/github?query=...&run=1`. The parameter is removed from the URL straight away, so reloading the page does not run the query again.
 
 ## Adding custom fields with plugins
