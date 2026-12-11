@@ -48,6 +48,11 @@
             decodeURIComponent(entry.slice(eq + 1));
         }
       });
+      // ?run=1 executes the query as soon as GraphiQL is ready. It is
+      // removed from the URL straight away so edits and reloads don't
+      // keep running it.
+      var autoRun = parameters.run === '1';
+      delete parameters.run;
       if (parameters.variables) {
         try {
           parameters.variables =
@@ -96,6 +101,25 @@
           }
         });
       }
+      if (autoRun) {
+        updateURL();
+      }
+      // Rendered inside GraphiQL so it can use its execution context.
+      // run() does nothing until the query and response editors exist,
+      // so wait for both before running, once.
+      function AutoRun() {
+        var editors = GraphiQL.React.useEditorContext({nonNull: true});
+        var execution = GraphiQL.React.useExecutionContext({nonNull: true});
+        var started = React.useRef(false);
+        var ready = Boolean(editors.queryEditor && editors.responseEditor);
+        React.useEffect(function () {
+          if (ready && !started.current) {
+            started.current = true;
+            execution.run();
+          }
+        }, [ready, execution]);
+        return null;
+      }
       ReactDOM.createRoot(document.getElementById('graphiql')).render(
         React.createElement(GraphiQL, {
           fetcher: graphQLFetcher,
@@ -105,7 +129,7 @@
           onEditQuery: onEditQuery,
           onEditVariables: onEditVariables,
           onEditOperationName: onEditOperationName
-        })
+        }, autoRun ? React.createElement(AutoRun) : null)
       );
     </script>
   </body>

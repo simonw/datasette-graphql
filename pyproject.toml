@@ -24,6 +24,7 @@ graphql = "datasette_graphql"
 
 [dependency-groups]
 dev = [
+    "datasette-agent>=0.7a1",
     "pytest",
     "pytest-asyncio",
 ]

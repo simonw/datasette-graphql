@@ -30,6 +30,7 @@ Try out a [live demo in Datasette Lite](https://lite.datasette.io/?install=simon
   * [CORS](#cors)
   * [Execution limits](#execution-limits)
 - [The graphql() template function](#the-graphql-template-function)
+- [Datasette Agent tools](#datasette-agent-tools)
 - [Adding custom fields with plugins](#adding-custom-fields-with-plugins)
 - [Development](#development)
 
@@ -418,6 +419,18 @@ query ($id: Int) {
 
 <h1>Hello, {{ user.name }}</h1>
 ```
+## Datasette Agent tools
+
+If [Datasette Agent](https://github.com/datasette/datasette-agent) is installed, this plugin gives the agent tools for helping users build GraphQL queries, in the same way it helps them with SQL:
+
+- `graphql_schema` describes a database's GraphQL API: every table with its query fields and fields, plus the conventions for filtering, sorting, search, pagination and related rows. Given a table, it returns the GraphQL SDL for that table's types and an example query. The output is capped for databases with many tables or columns.
+- `graphql_query` runs a query as the signed-in user, with the same [execution limits](#execution-limits) as the API. The query is validated against the schema before it runs, so mistakes come back to the agent with line and column numbers and suggestions for the right name. The user sees a preview of the results and a link to open the query in GraphiQL.
+- `graphql_show_in_panel` validates a query, then opens it in GraphiQL in the panel next to the chat, where it runs automatically. Invalid queries are returned to the agent to fix instead. As the user edits the query in the panel, its URL changes, and the agent reads their current version from that URL the next time they send a message. This tool is only available in the interactive web chat.
+
+The tools only work with databases the user has permission to view.
+
+GraphiQL runs a query as soon as the page loads if its URL has a `run=1` parameter, for example `/graphql/github?query=...&run=1`. The parameter is removed from the URL straight away, so reloading the page does not run the query again.
+
 ## Adding custom fields with plugins
 
 `datasette-graphql` adds a new [plugin hook](https://docs.datasette.io/en/stable/writing_plugins.html) to Datasette which can be used to add custom fields to your GraphQL schema.
