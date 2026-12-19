@@ -916,3 +916,22 @@ async def test_alternative_graphql():
         response = await ds.client.get(graphql_path, headers={"Accept": "text/html"})
         assert response.status_code == 200
         assert "GraphiQL" in response.text
+
+
+@pytest.mark.asyncio
+async def test_action_links_quote_database_name(db_path, db_path2):
+    from datasette.database import Database
+    from datasette_graphql import database_actions, table_actions
+
+    ds = Datasette([str(db_path2)])
+    ds.add_database(Database(ds, path=str(db_path)), name="sales#1")
+    await ds.invoke_startup()
+    database_links = await database_actions(ds, None, "sales#1")()
+    assert database_links[0]["href"] == "/graphql/sales%231"
+    table_links = await table_actions(ds, None, "sales#1", "users")()
+    assert table_links[0]["href"].startswith("/graphql/sales%231?query=")
+    for link in (table_links[0], database_links[0]):
+        response = await ds.client.get(
+            link["href"], headers={"Accept": "text/html"}, follow_redirects=True
+        )
+        assert response.status_code == 200
