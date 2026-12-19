@@ -33,6 +33,8 @@ async def post_body(request):
 
 async def view_graphql_schema(request, datasette):
     database = request.url_vars.get("database")
+    if database is not None:
+        database = urllib.parse.unquote(database)
     try:
         db = datasette.get_database(database)
     except KeyError:
@@ -56,6 +58,8 @@ async def view_graphql(request, datasette):
 
     body = await post_body(request)
     database = request.url_vars.get("database")
+    if database is not None:
+        database = urllib.parse.unquote(database)
 
     try:
         db = datasette.get_database(database)
@@ -257,7 +261,7 @@ def table_actions(datasette, actor, database, table):
         if not await can_view_database(datasette, actor, database):
             return []
         graphql_path = datasette.urls.path(
-            "{}/{}".format(_graphql_path(datasette), database)
+            "{}/{}".format(_graphql_path(datasette), urllib.parse.quote(database, safe=""))
         )
         db_schema = await schema_for_database_via_cache(datasette, database=database)
         try:
@@ -287,7 +291,9 @@ def database_actions(datasette, actor, database):
         if len(datasette.databases) > 1:
             return [
                 {
-                    "href": datasette.urls.path("{}/{}".format(graphql_path, database)),
+                    "href": datasette.urls.path(
+                            "{}/{}".format(graphql_path, urllib.parse.quote(database, safe=""))
+                        ),
                     "label": "GraphQL API for {}".format(database),
                     "description": DATABASE_ACTION_DESCRIPTION,
                 }
